@@ -13,9 +13,10 @@ h² = cC + Q². Thus Q > 1 forces Q² ≥ 2h by the gap between squares.
 
 The remaining tasks exclude triples of extensions on the zero-seed orbits
 and triples involving a positive bounded seed, with the gap test available
-in both cases. For the positive zero-seed orbit, members at indices i and j
-with 0 < i and i+1 < j can be compatible only if 3i < j. This follows from
-the gap test and the doubling formula for the second Pell coordinate.
+in both cases. The unit (r,1) generates all positive integral solutions of the Pell norm
+equation. Consequently the zero-seed terms form just two explicit sequences.
+On any oriented orbit, members at indices 0 < i and i+1 < j can be compatible
+only if 3i+1 < j. This follows from the square-gap and Pell addition formulas.
 For a equal to 4, an odd prime power or twice one, every positive seed q
 satisfies q ≥ a−2 and the base pair satisfies b > 4a(a−2)²+8(a−2).
 Indeed, the only square roots of 1 modulo these base values are ±1.
@@ -125,12 +126,99 @@ private theorem pell_gap (a b c C r u s t S : ℕ) (ha : 0<a)
   rw [hd] at hid ⊢
   nlinarith [Nat.zero_le (k*d),Nat.zero_le (d*d)]
 
-/-- On the positive zero-seed orbit, the unit gap excludes every pair of
-indices i+1 < j ≤ 3i. This is a test on the indices alone. -/
-private theorem positive_index_gap (a b r : ℕ) (ha : 0<a) (hab : a<b) (hr : r^2=a*b+1) :
+private theorem all_positive_units (D r : ℕ) (hD : 0 < D) (hr : r^2=D+1)
+    (P Q : ℕ) (h : P^2=D*Q^2+1) :
+    ∃ k : ℕ, (fun z : ℕ × ℕ => (r*z.1+D*z.2,z.1+r*z.2))^[k] (1,0)=(P,Q) := by
+  induction Q using Nat.strong_induction_on generalizing P with
+  | h Q ih =>
+    by_cases hQ : Q=0
+    · subst Q
+      have hP : P=1 := by nlinarith
+      exact ⟨0,by simp [hP]⟩
+    have hr' : (r:ℤ)^2=D+1 := by exact_mod_cast hr
+    have h' : (P:ℤ)^2=(D:ℤ)*Q^2+1 := by exact_mod_cast h
+    have hr1 : (1:ℤ) ≤ r := by nlinarith [Int.natCast_nonneg D]
+    have hQ1 : (1:ℤ) ≤ Q := by omega
+    let X : ℤ := r*P-(D:ℤ)*Q
+    let Y : ℤ := r*Q-(P:ℤ)
+    have hX : 0 ≤ X := by
+      have he : ((r:ℤ)*P)^2-((D:ℤ)*Q)^2=(D:ℤ)*(Q^2+1)+1 := by
+        linear_combination (P:ℤ)^2*hr' + ((D:ℤ)+1)*h'
+      by_contra! hc
+      have H : (r:ℤ)*P ≤ (D:ℤ)*Q := by dsimp [X] at hc;omega
+      nlinarith [mul_self_le_mul_self (show 0≤(r:ℤ)*P by positivity) H, Int.natCast_nonneg (D*Q^2)]
+    have hY : 0 ≤ Y := by
+      have he : ((r:ℤ)*Q)^2-(P:ℤ)^2=(Q:ℤ)^2-1 := by
+        linear_combination (Q:ℤ)^2*hr' - h'
+      by_contra! hc
+      have H : (r:ℤ)*Q < P := by dsimp [Y] at hc;omega
+      nlinarith [sq_lt_sq' (show -(P:ℤ)<(r:ℤ)*Q by nlinarith [Int.natCast_nonneg (r*Q)]) H,
+        mul_self_le_mul_self (show 0 ≤ (1:ℤ) by decide) hQ1]
+    have hle : Y < (Q:ℤ) := by
+      have he : (P:ℤ)^2-(((r:ℤ)-1)*Q)^2=2*((r:ℤ)-1)*Q^2+1 := by
+        linear_combination h' - (Q:ℤ)^2*hr'
+      by_contra! hc
+      have H : (P:ℤ) ≤ ((r:ℤ)-1)*Q := by dsimp [Y] at hc;linarith
+      nlinarith [mul_self_le_mul_self (Int.natCast_nonneg P) H,
+        mul_nonneg (show 0 ≤ (r:ℤ)-1 by omega) (sq_nonneg (Q:ℤ))]
+    have hn : X^2=(D:ℤ)*Y^2+1 := by
+      dsimp [X,Y]
+      linear_combination ((P:ℤ)^2-(D:ℤ)*Q^2)*hr' + h'
+    have hxN := Int.toNat_of_nonneg hX
+    have hyN := Int.toNat_of_nonneg hY
+    have hi : Y.toNat < Q := by exact_mod_cast (show (Y.toNat:ℤ)<Q by omega)
+    have norm' : X.toNat^2=D*Y.toNat^2+1 := by
+      exact_mod_cast (show (X.toNat:ℤ)^2=(D:ℤ)*(Y.toNat:ℤ)^2+1 by simpa [hxN,hyN] using hn)
+    obtain ⟨k,hk⟩ := ih Y.toNat hi X.toNat norm'
+    refine ⟨k+1,?_⟩
+    rw [Function.iterate_succ_apply',hk]
+    apply Prod.ext
+    · change r*X.toNat+D*Y.toNat=P
+      have he : (r:ℤ)*X+(D:ℤ)*Y=P := by dsimp [X,Y];linear_combination (P:ℤ)*hr'
+      exact_mod_cast (show (r:ℤ)*(X.toNat:ℤ)+(D:ℤ)*(Y.toNat:ℤ)=P by simpa [hxN,hyN] using he)
+    · change X.toNat+r*Y.toNat=Q
+      have he : X+(r:ℤ)*Y=Q := by dsimp [X,Y];linear_combination (Q:ℤ)*hr'
+      exact_mod_cast (show (X.toNat:ℤ)+(r:ℤ)*(Y.toNat:ℤ)=Q by simpa [hxN,hyN] using he)
+
+private theorem zero_seed_coordinates (a b r c s : ℕ) (ha : 0<a) (hab : a<b)
+    (hr : r^2 = a*b+1) (hsq : s^2 = a*c+1) (P Q : ℤ)
+    (hn : P^2=(a:ℤ)*b*Q^2+1) (hs : (s:ℤ)=P+a*Q) :
+    let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
+    ∃ k : ℕ, c = (a+b)*(unit k).2^2+2*(unit k).1*(unit k).2 ∨
+      c + 2*(unit k).1*(unit k).2 = (a+b)*(unit k).2^2 := by
+  intro unit
+  have hnat : P.natAbs^2=(a*b)*Q.natAbs^2+1 := by
+    exact_mod_cast (show (P.natAbs:ℤ)^2=((a:ℤ)*b)*(Q.natAbs:ℤ)^2+1 by
+      simpa [Int.natCast_natAbs,sq_abs] using hn)
+  obtain ⟨k,hk⟩ := all_positive_units (a*b) r (Nat.mul_pos ha (ha.trans hab)) hr P.natAbs Q.natAbs hnat
+  change unit k=(P.natAbs,Q.natAbs) at hk
+  refine ⟨k,?_⟩
+  rw [hk]
+  change c=(a+b)*Q.natAbs^2+2*P.natAbs*Q.natAbs ∨ c+2*P.natAbs*Q.natAbs=(a+b)*Q.natAbs^2
+  have he : (c:ℤ)=((a:ℤ)+b)*Q^2+2*P*Q := by
+    have hsq' : (s:ℤ)^2=(a:ℤ)*c+1 := by exact_mod_cast hsq
+    rw [hs] at hsq'
+    apply mul_left_cancel₀ (show (a:ℤ)≠0 by omega)
+    linear_combination hn - hsq'
+  have hprod : (P.natAbs:ℤ)*(Q.natAbs:ℤ)=|P*Q| := by
+    simp [abs_mul]
+  rcases le_total 0 (P*Q) with hp|hp
+  · left
+    rw [abs_of_nonneg hp] at hprod
+    have result : (c:ℤ)=((a:ℤ)+b)*(Q.natAbs:ℤ)^2+2*(P.natAbs:ℤ)*(Q.natAbs:ℤ) := by
+      rw [mul_assoc 2,hprod,Int.natCast_natAbs,sq_abs,he];ring
+    exact_mod_cast result
+  · right
+    rw [abs_of_nonpos hp] at hprod
+    have result : (c:ℤ)+2*(P.natAbs:ℤ)*(Q.natAbs:ℤ)=((a:ℤ)+b)*(Q.natAbs:ℤ)^2 := by
+      rw [mul_assoc 2,hprod,Int.natCast_natAbs,sq_abs,he];ring
+    exact_mod_cast result
+
+private theorem oriented_index_gap (a b r c₀ s₀ t₀ : ℕ) (ha : 0 < a) (hab : a < b) (hr : r^2=a*b+1)
+    (hs₀ : s₀^2=a*c₀+1) (ht₀ : t₀^2=b*c₀+1) :
     let unit (i : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[i] (1,0)
-    let member (i : ℕ) := (a+b)*(unit i).2^2+2*(unit i).1*(unit i).2
-    ∀ i j : ℕ, (0 < i) → (i + 1 < j) → IsSquare (member i*member j+1) → 3 * i < j := by
+    let member (i : ℕ) := c₀*((unit i).1^2+a*b*(unit i).2^2)+(a+b)*(unit i).2^2+2*(unit i).1*(unit i).2*s₀*t₀
+    ∀ i j : ℕ, 0 < i → i+1 < j → IsSquare (member i*member j+1) → 3*i+1 < j := by
   intro unit member
   have base : unit 0=(1,0) := rfl
   have step (i : ℕ) : unit (i+1) = (r*(unit i).1+a*b*(unit i).2,(unit i).1+r*(unit i).2) :=
@@ -155,7 +243,7 @@ private theorem positive_index_gap (a b r : ℕ) (ha : 0<a) (hab : a<b) (hr : r^
       dsimp [P,Q]
       rw [step]
       apply Prod.ext <;> simp <;> ring
-  have pc (k) : 0<P k := by
+  have pc (k) : 0 < P k := by
     by_contra! h
     have hz : P k=0 := by omega
     have := norm k
@@ -169,46 +257,69 @@ private theorem positive_index_gap (a b r : ℕ) (ha : 0<a) (hab : a<b) (hr : r^
     change Q k < P k + r*Q k
     nlinarith [pc k, Nat.mul_le_mul_right (Q k) hrpos]
   intro i j hi hij hp
-  let s := fun k => P k+a*Q k
-  let t := fun k => P k+b*Q k
+  let s := fun k => P k*s₀+a*Q k*t₀
+  let t := fun k => b*Q k*s₀+P k*t₀
   have s_sq (k) : s k^2 = a*member k+1 := by
-    change (P k+a*Q k)^2 = a*((a+b)*Q k^2+2*P k*Q k)+1
-    nlinarith [norm k]
+    change (P k*s₀+a*Q k*t₀)^2 = a*(c₀*(P k^2+a*b*Q k^2)+(a+b)*Q k^2+2*P k*Q k*s₀*t₀)+1
+    zify at hs₀ ht₀ ⊢
+    have N : (P k:ℤ)^2=a*b*(Q k:ℤ)^2+1 := by exact_mod_cast norm k
+    linear_combination (P k:ℤ)^2*hs₀ + (a:ℤ)^2*(Q k:ℤ)^2*ht₀ + N
   have t_sq (k) : t k^2 = b*member k+1 := by
-    change (P k+b*Q k)^2 = b*((a+b)*Q k^2+2*P k*Q k)+1
-    nlinarith [norm k]
+    change (b*Q k*s₀+P k*t₀)^2 = b*(c₀*(P k^2+a*b*Q k^2)+(a+b)*Q k^2+2*P k*Q k*s₀*t₀)+1
+    zify at hs₀ ht₀ ⊢
+    have N : (P k:ℤ)^2=a*b*(Q k:ℤ)^2+1 := by exact_mod_cast norm k
+    linear_combination (b:ℤ)^2*(Q k:ℤ)^2*hs₀ + (P k:ℤ)^2*ht₀ + N
   let d := j-i
   have hd : i+d=j := by dsimp [d]; omega
   have hQ0 : Q 0=0 := rfl
   have hQ1 : Q 1=1 := by dsimp [Q]; rw [step 0,base]; simp
-  have h1 : 1<Q d := hQ1 ▸ hmo (show 1<d by dsimp [d]; omega)
+  have h1 : 1 < Q d := hQ1 ▸ hmo (show 1 < d by dsimp [d]; omega)
   have hS : s j = P d*s i + a*Q d*t i := by
     rw [←hd]
-    change (unit (i+d)).1 + a*(unit (i+d)).2 = _
+    change (unit (i+d)).1*s₀ + a*(unit (i+d)).2*t₀ = _
     rw [coord_add]
     dsimp only [s,t]
     ring
   have hgap := (pell_gap a b (member i) (member j) (P d) (Q d) (s i) (t i) (s j)
     ha (norm d) (s_sq i) (t_sq i) hS (s_sq j) hp h1).2
-  have hq : 0<Q i := hQ0 ▸ hmo hi
+  have hq : 0 < Q i := hQ0 ▸ hmo hi
   have hc : 0 < member i := by
-    change 0 < (a+b)*Q i^2+2*P i*Q i
+    change 0 < c₀*(P i^2+a*b*Q i^2)+(a+b)*Q i^2+2*P i*Q i*s₀*t₀
     positivity
   have hsmall : 2*s i*t i < Q d := by
     by_contra! hle
     have hm := Nat.mul_le_mul_left (Q d) hle
     have he := Nat.mul_pos (pc d) hc
     nlinarith
-  have hProd : P i*Q i ≤ s i*t i := by
-    apply Nat.mul_le_mul (show P i ≤ s i by dsimp [s]; omega)
-    dsimp [t]
-    nlinarith [Nat.mul_le_mul_right (Q i) (show 1≤b by omega)]
-  have hdbl : Q (i+i) = 2*P i*Q i := by
-    change (unit (i+i)).2 = _
-    rw [coord_add]
-    simp
+  have hspos : 1 ≤ s₀ := by
+    by_contra! h
+    have hz : s₀=0 := by omega
+    rw [hz] at hs₀
+    norm_num at hs₀
+  have htpos : 1 ≤ t₀ := by
+    by_contra! h
+    have hz : t₀=0 := by omega
+    rw [hz] at ht₀
+    norm_num at ht₀
+  have cmp : (P i+a*Q i)*(P i+b*Q i) ≤ s i*t i := by
+    apply Nat.mul_le_mul
+    · dsimp [s]
+      nlinarith [Nat.mul_le_mul_left (P i) hspos,Nat.mul_le_mul_left (a*Q i) htpos]
+    · dsimp [t]
+      nlinarith [Nat.mul_le_mul_left (P i) htpos,Nat.mul_le_mul_left (b*Q i) hspos]
+  have hrar : r ≤ a+b := by
+    by_contra! h
+    have hh := Nat.pow_le_pow_left (show a+b+1≤r by omega) 2
+    nlinarith only [hh,hr,Nat.zero_le (a*b),Nat.zero_le (a^2),Nat.zero_le (b^2),ha,hab]
+  have hdbl : Q (i+i+1) = P i^2+a*b*Q i^2+2*r*P i*Q i := by
+    change (unit (i+i+1)).2 = _
+    rw [step,coord_add]
+    change P i*P i+a*b*Q i*Q i+r*(P i*Q i+Q i*P i) = _
     ring
-  have hstep : Q (i+i) < Q d := by rw [hdbl]; nlinarith
+  have hfac := Nat.mul_le_mul_right (P i*Q i) hrar
+  have hstep : Q (i+i+1) < Q d := by
+    rw [hdbl]
+    nlinarith only [cmp,hsmall,hfac,Nat.mul_pos (pc i) (pc i),Nat.zero_le (a*b*Q i^2)]
   have := hmo.lt_iff_lt.mp hstep
   omega
 
@@ -338,12 +449,14 @@ def H1 : Prop :=
   ∀ a b r : ℕ, 0 < a → a < b → r^2 = a*b+1 →
     ∀ c s t : Fin 3 → ℕ, StrictMono c → b < c 0 →
     (∀ i, (s i)^2=a*c i+1 ∧ (t i)^2=b*c i+1) →
-    (∀ i, ∃ P Q : ℤ, P^2=(a:ℤ)*b*Q^2+1 ∧ (s i:ℤ)=P+a*Q ∧
-      (t i:ℤ)^2=(b*Q+P)^2) →
     (let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
-     let member (k : ℕ) := (a+b)*(unit k).2^2+2*(unit k).1*(unit k).2
-     ∀ u v : Fin 3, u<v → ∀ i j : ℕ, (0 < i) → (i + 1 < j) →
-       c u=member i → c v=member j → 3 * i < j) →
+     ∀ u, ∃ k : ℕ, c u=(a+b)*(unit k).2^2+2*(unit k).1*(unit k).2 ∨
+       c u+2*(unit k).1*(unit k).2=(a+b)*(unit k).2^2) →
+    (let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
+     let orbit (q x y k : ℕ) := q*((unit k).1^2+a*b*(unit k).2^2)+(a+b)*(unit k).2^2+
+       2*(unit k).1*(unit k).2*x*y
+     ∀ u v : Fin 3, u < v → ∀ q x y i j : ℕ, x^2=a*q+1 → y^2=b*q+1 →
+       (0 < i) → (i+1 < j) → c u=orbit q x y i → c v=orbit q x y j → 3*i+1 < j) →
     (∀ i j : Fin 3, i < j → ∀ P Q : ℕ, P^2 = a*b*Q^2+1 → 1<Q →
       s j = P*s i+a*Q*t i → 2*(P*c i+Q*s i*t i) ≤ Q^2) →
     ∃ i j : Fin 3, i < j ∧ ¬ IsSquare (c i*c j+1)
@@ -361,6 +474,11 @@ def H2 : Prop :=
     (∀ i, ∃ x y P Q : ℤ, 2*((r:ℤ)-1)*a*q i+(a:ℤ)^2 ≤ ((r:ℤ)-1)^2 ∧
       x^2=(a:ℤ)*q i+1 ∧ y^2=(b:ℤ)*q i+1 ∧ P^2=(a:ℤ)*b*Q^2+1 ∧
       (s i:ℤ)=P*x+a*Q*y ∧ (t i:ℤ)=b*Q*x+P*y) →
+    (let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
+     let orbit (q x y k : ℕ) := q*((unit k).1^2+a*b*(unit k).2^2)+(a+b)*(unit k).2^2+
+       2*(unit k).1*(unit k).2*x*y
+     ∀ u v : Fin 3, u < v → ∀ q x y i j : ℕ, x^2=a*q+1 → y^2=b*q+1 →
+       (0 < i) → (i+1 < j) → c u=orbit q x y i → c v=orbit q x y j → 3*i+1 < j) →
     (∀ i j : Fin 3, i < j → ∀ P Q : ℕ, P^2 = a*b*Q^2+1 → 1<Q →
       s j = P*s i+a*Q*t i → 2*(P*c i+Q*s i*t i) ≤ Q^2) →
     ∃ i j : Fin 3, i < j ∧ ¬ IsSquare (c i*c j+1)
@@ -395,6 +513,17 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a030063.main := by
   have gap (i j : Fin 3) (hij : i<j) (P Q : ℕ) (hP : P^2=a*b*Q^2+1) (hQ : 1<Q)
       (hS : s j=P*s i+a*Q*t i) : 2*(P*c i+Q*s i*t i) ≤ Q^2 :=
     (pell_gap _ _ _ _ _ _ _ _ _ ha hP (hs i) (ht i) hS (hs j) (close i j hij) hQ).2
+  have orbits :
+    (let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
+     let orbit (q x y k : ℕ) := q*((unit k).1^2+a*b*(unit k).2^2)+(a+b)*(unit k).2^2+
+       2*(unit k).1*(unit k).2*x*y
+     ∀ u v : Fin 3, u < v → ∀ q x y i j : ℕ, x^2=a*q+1 → y^2=b*q+1 →
+       (0 < i) → (i+1 < j) → c u=orbit q x y i → c v=orbit q x y j → 3*i+1 < j) := by
+    intro unit orbit u v huv q x y i j hx hy hi hij hu hv
+    apply oriented_index_gap a b r q x y ha hab hr hx hy i j hi hij
+    change IsSquare (orbit q x y i*orbit q x y j+1)
+    rw [←hu,←hv]
+    exact close u v huv
   have horbit (i : Fin 3) := seed_descent (a:ℤ) (b:ℤ) (r:ℤ) (by exact_mod_cast ha)
       (by exact_mod_cast hab) (by exact_mod_cast hr1) (by exact_mod_cast hr)
       (c i) (s i) (t i) (by
@@ -408,7 +537,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a030063.main := by
         (by exact_mod_cast hr1) (by exact_mod_cast hr) hi (hbound i)
       refine hpositive a b r ha hab hr (by exact_mod_cast hsep) c s t hmono hbc
         (fun i => ⟨hs i,ht i⟩) q ⟨i,hi⟩ ?_
-        (fun i => ⟨x i,y i,R i,U i,hbound i,hx i,hy i,hP i,hx' i,hy' i⟩) gap
+        (fun i => ⟨x i,y i,R i,U i,hbound i,hx i,hy i,hP i,hx' i,hy' i⟩) orbits gap
       intro j hj hfamily
       by_cases ha2 : 2 ≤ a
       · have hroots := roots_small_or_prime_power a hfamily
@@ -417,16 +546,12 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a030063.main := by
       · have hsub : a-2=0 := by omega
         simp [hsub]
         omega
-    · refine hzero a b r ha hab hr c s t hmono hbc (fun i => ⟨hs i,ht i⟩) ?_ ?_ gap
-      · intro i
-        have hqi : q i = 0 := by by_contra! h; exact hq ⟨i,by omega⟩
-        exact zero_seed _ _ _ _ _ _ _ _ (by simpa [hqi] using hx i)
-          (by simpa [hqi] using hy i) (hP i) (hx' i) (hy' i)
-      · intro unit member u v huv i j hi hij hu hv
-        apply positive_index_gap a b r ha hab hr i j hi hij
-        change IsSquare (member i*member j+1)
-        rw [←hu,←hv]
-        exact close u v huv
+    · refine hzero a b r ha hab hr c s t hmono hbc (fun i => ⟨hs i,ht i⟩) ?_ orbits gap
+      intro unit i
+      have hqi : q i = 0 := by by_contra! h; exact hq ⟨i,by omega⟩
+      obtain ⟨P,Q,hN,hS,_⟩ := zero_seed _ _ _ _ _ _ _ _ (by simpa [hqi] using hx i)
+        (by simpa [hqi] using hy i) (hP i) (hx' i) (hy' i)
+      exact zero_seed_coordinates a b r (c i) (s i) ha hab hr (hs i) P Q hN hS
   obtain ⟨i,j,hij,hbad⟩ := fail
   exact hbad (close i j hij)
 
