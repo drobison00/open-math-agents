@@ -9,25 +9,28 @@ Legendre's formula forces one factor of three for every 27 units of digit sum.
 At digit sum at least 54 this implies the digit sum is a multiple of nine.
 The factorial growth bound forces more than three quarters of the digit sum
 in zero digits after stripping trailing zeros whenever the sum is at least 269.
-The finite check groups candidate denominators by the multiplicities of their
-digits. Its digit separation argument follows the parent reduction.
+The finite check excludes every remaining digit sum below 54. It groups
+candidate denominators by digit multiplicity. Its digit separation argument follows the parent reduction.
 -/
 namespace OMA.R_oeis_a384955_R1_H1_R1
 open OMA.S_oeis_a384955
 
+/-- The remaining bounded digit sums are multiples of nine from 54 to 261. -/
 def H1 : Prop := ∀ L : List ℕ, L.Pairwise (·≤·) → (∀ d ∈ L, 0<d ∧ d<10) →
-    (L.sum=45 ∨ L.sum=48 ∨ L.sum=51) →
-    let C := L.sum.factorial / (L.map Nat.factorial).prod
-    0 < C.factorization 5 → C.factorization 5 ≤ C.factorization 2 →
-    ((Nat.digits 10 C).filter (·≠0)).mergeSort (fun a b => decide (a≤b)) ≠ L
-
-def H2 : Prop := ∀ L : List ℕ, L.Pairwise (·≤·) → (∀ d ∈ L, 0<d ∧ d<10) →
-    54 ≤ L.sum → 9 ∣ L.sum →
+    54 ≤ L.sum → L.sum < 269 → 9 ∣ L.sum →
     let C := L.sum.factorial / (L.map Nat.factorial).prod
     0 < C.factorization 5 → C.factorization 5 ≤ C.factorization 2 →
     let Z := (Nat.digits 10 (C/10^(C.factorization 5))).count 0
     L.sum.factorial < 10^(L.sum+L.sum/4+Z) →
-    (269 ≤ L.sum → L.sum < L.sum/4 + Z) →
+    ((Nat.digits 10 C).filter (·≠0)).mergeSort (fun a b => decide (a≤b)) ≠ L
+
+/-- Above the cutoff the cofactor's internal zeros outnumber three quarters of the digit sum. -/
+def H2 : Prop := ∀ L : List ℕ, L.Pairwise (·≤·) → (∀ d ∈ L, 0<d ∧ d<10) →
+    269 ≤ L.sum → 9 ∣ L.sum →
+    let C := L.sum.factorial / (L.map Nat.factorial).prod
+    0 < C.factorization 5 → C.factorization 5 ≤ C.factorization 2 →
+    let Z := (Nat.digits 10 (C/10^(C.factorization 5))).count 0
+    L.sum.factorial < 10^(L.sum+L.sum/4+Z) → L.sum < L.sum/4+Z →
     ((Nat.digits 10 C).filter (·≠0)).mergeSort (fun a b => decide (a≤b)) ≠ L
 
 section Proof
@@ -207,10 +210,27 @@ private theorem separate (ds : List ℕ) (d : ℕ) (h : ∀ a ∈ ds, a ≤ d+1)
       · simp only [List.map_cons,List.prod_cons,hp]; ring
 
 
+private def mismatch : ℕ → ℕ → ℕ → ℕ → Bool
+  | 0, _, _, _ => false
+  | fuel+1, v, rem, den =>
+    if v=0 then decide (rem≠0 ∨ den≠1) else
+      let d := v%10
+      if rem < d ∨ den % d.factorial ≠ 0 then true else
+        mismatch fuel (v/10) (rem-d) (den/d.factorial)
+
+private theorem matching_digits (fuel v : ℕ) :
+    mismatch fuel v (Nat.digits 10 v).sum ((Nat.digits 10 v).map Nat.factorial).prod = false := by
+  induction fuel generalizing v with
+  | zero => rfl
+  | succ f ih =>
+    by_cases hv : v=0
+    · simp [hv,mismatch]
+    · rw [Nat.digits_def' (by decide : 1<10) (Nat.pos_of_ne_zero hv)]
+      simp [mismatch,hv,Nat.factorial_pos, ih]
+
 private def goodDen (s fac den : ℕ) : Bool :=
   let v := fac / den
-  decide (v % 9 ≠ s % 9 ∨ (Nat.digits 10 v).sum ≠ s ∨
-    ((Nat.digits 10 v).map Nat.factorial).prod ≠ den)
+  decide (v%9 ≠ s%9) || mismatch 100 v s den
 
 private def checkDens (s fac : ℕ) : ℕ → ℕ → ℕ → Bool
   | 0, _, den => goodDen s fac den
@@ -251,8 +271,222 @@ set_option maxHeartbeats 0 in
 private theorem middle_certificate : ∀ s : Fin 3,
     checkDens (36+3*s.val) (36+3*s.val).factorial 8 (36+3*s.val) 1 = true := by decide +kernel
 
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_0 : checkDens 45 (Nat.factorial 45) 7 45 (1*(Nat.factorial 9)^0) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 6 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_1 : checkDens 45 (Nat.factorial 45) 7 36 (1*(Nat.factorial 9)^1) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 5 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_2 : checkDens 45 (Nat.factorial 45) 7 27 (1*(Nat.factorial 9)^2) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 4 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_3 : checkDens 45 (Nat.factorial 45) 7 18 (1*(Nat.factorial 9)^3) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 3 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_4 : checkDens 45 (Nat.factorial 45) 7 9 (1*(Nat.factorial 9)^4) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 2 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_45_5 : checkDens 45 (Nat.factorial 45) 7 0 (1*(Nat.factorial 9)^5) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 1 := List.mem_range.mp hc
+  interval_cases c
+  decide +kernel
+
+set_option maxHeartbeats 0 in
+private theorem upper_45 : checkDens 45 (Nat.factorial 45) 8 45 1 = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 6 := List.mem_range.mp hc
+  interval_cases c
+  · exact check_45_0
+  · exact check_45_1
+  · exact check_45_2
+  · exact check_45_3
+  · exact check_45_4
+  · exact check_45_5
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_0 : checkDens 48 (Nat.factorial 48) 7 48 (1*(Nat.factorial 9)^0) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 7 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_1 : checkDens 48 (Nat.factorial 48) 7 39 (1*(Nat.factorial 9)^1) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 5 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_2 : checkDens 48 (Nat.factorial 48) 7 30 (1*(Nat.factorial 9)^2) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 4 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_3 : checkDens 48 (Nat.factorial 48) 7 21 (1*(Nat.factorial 9)^3) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 3 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_4 : checkDens 48 (Nat.factorial 48) 7 12 (1*(Nat.factorial 9)^4) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 2 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_48_5 : checkDens 48 (Nat.factorial 48) 7 3 (1*(Nat.factorial 9)^5) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 1 := List.mem_range.mp hc
+  interval_cases c
+  decide +kernel
+
+set_option maxHeartbeats 0 in
+private theorem upper_48 : checkDens 48 (Nat.factorial 48) 8 48 1 = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 6 := List.mem_range.mp hc
+  interval_cases c
+  · exact check_48_0
+  · exact check_48_1
+  · exact check_48_2
+  · exact check_48_3
+  · exact check_48_4
+  · exact check_48_5
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_0 : checkDens 51 (Nat.factorial 51) 7 51 (1*(Nat.factorial 9)^0) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 7 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_1 : checkDens 51 (Nat.factorial 51) 7 42 (1*(Nat.factorial 9)^1) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 6 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_2 : checkDens 51 (Nat.factorial 51) 7 33 (1*(Nat.factorial 9)^2) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 5 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_3 : checkDens 51 (Nat.factorial 51) 7 24 (1*(Nat.factorial 9)^3) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 4 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_4 : checkDens 51 (Nat.factorial 51) 7 15 (1*(Nat.factorial 9)^4) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 2 := List.mem_range.mp hc
+  interval_cases c <;> decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+private theorem check_51_5 : checkDens 51 (Nat.factorial 51) 7 6 (1*(Nat.factorial 9)^5) = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 1 := List.mem_range.mp hc
+  interval_cases c
+  decide +kernel
+
+set_option maxHeartbeats 0 in
+private theorem upper_51 : checkDens 51 (Nat.factorial 51) 8 51 1 = true := by
+  rw [checkDens]
+  apply List.all_eq_true.mpr
+  intro c hc
+  have hb : c < 6 := List.mem_range.mp hc
+  interval_cases c
+  · exact check_51_0
+  · exact check_51_1
+  · exact check_51_2
+  · exact check_51_3
+  · exact check_51_4
+  · exact check_51_5
+
+private theorem upper_certificate (s : Fin 3) :
+    checkDens (45+3*s.val) (45+3*s.val).factorial 8 (45+3*s.val) 1 = true := by
+  fin_cases s
+  · exact upper_45
+  · exact upper_48
+  · exact upper_51
+
 private theorem medium_profile (ds : List ℕ) (hds : ∀ d ∈ ds, d<10)
-    (hlo : 25 ≤ ds.sum) (hhi : ds.sum < 45) (hm : 36 ≤ ds.sum → 3 ∣ ds.sum) :
+    (hlo : 25 ≤ ds.sum) (hhi : ds.sum < 54) (hm : 36 ≤ ds.sum → 3 ∣ ds.sum) :
     let C := ds.sum.factorial / (ds.map Nat.factorial).prod
     (Nat.digits 10 C).sum ≠ ds.sum ∨
       ((Nat.digits 10 C).map Nat.factorial).prod ≠ (ds.map Nat.factorial).prod := by
@@ -260,14 +494,24 @@ private theorem medium_profile (ds : List ℕ) (hds : ∀ d ∈ ds, d<10)
     by_cases hs : ds.sum < 36
     · simpa only [show 25+(ds.sum-25)=ds.sum by omega] using small_certificate ⟨ds.sum-25,by omega⟩
     obtain ⟨m, hm'⟩ := hm (by omega)
-    simpa only [show 36+3*(m-12)=ds.sum by omega] using middle_certificate ⟨m-12,by omega⟩
+    by_cases hu : ds.sum < 45
+    · simpa only [show 36+3*(m-12)=ds.sum by omega] using middle_certificate ⟨m-12,by omega⟩
+    · simpa only [show 45+3*(m-15)=ds.sum by omega] using upper_certificate ⟨m-15,by omega⟩
   have hg := checkDens_sound _ _ _ _ _ ds (fun d hd => by have := hds d hd; omega) rfl hh
-  simp only [one_mul,goodDen,decide_eq_true_eq] at hg
+  simp only [one_mul,goodDen,Bool.or_eq_true,decide_eq_true_eq] at hg
   rcases hg with h|h
   · left
     intro he
     exact h ((Nat.modEq_digits_sum 9 10 (by decide) _).trans (congrArg (fun x => x % 9) he))
-  · exact h
+  · let v := ds.sum.factorial / (List.map Nat.factorial ds).prod
+    change (Nat.digits 10 v).sum ≠ ds.sum ∨ _ 
+    by_cases hs : (Nat.digits 10 v).sum = ds.sum
+    · right
+      intro hp
+      have he := matching_digits 100 v
+      rw [hs,hp] at he
+      exact Bool.noConfusion (he.symm.trans h)
+    · exact Or.inl hs
 
 theorem main : H1 → H2 → OMA.R_oeis_a384955_R1.H1 := by
   intro lo hi m hm _hpr _h5 hsum hv eqn
@@ -324,7 +568,7 @@ theorem main : H1 → H2 → OMA.R_oeis_a384955_R1.H1 := by
     dsimp only
     rw [sEq,e]
     exact zeros_bound m t eqn rfl
-  by_cases hsmall : ds.sum<45
+  by_cases hsmall : ds.sum<54
   · have checks := medium_profile ds digs hsum hsmall (fun hh => d3 (by omega))
     change (Nat.digits 10 (a m)).sum ≠ ds.sum ∨
       ((Nat.digits 10 (a m)).map Nat.factorial).prod ≠ (ds.map Nat.factorial).prod at checks
@@ -332,13 +576,12 @@ theorem main : H1 → H2 → OMA.R_oeis_a384955_R1.H1 := by
     obtain ⟨sc,dc⟩ := trim_facts (Nat.digits 10 C)
     rw [same] at sc dc
     exact checks.elim (fun h => h (sc.symm.trans es)) (fun h => h (dc.symm.trans ed))
-  · by_cases h : ds.sum<54
-    · have tri : L.sum=45 ∨ L.sum=48 ∨ L.sum=51 := by
-        have := d3 (by omega)
-        omega
-      exact (lo L sorted posDigits tri hvC order) sameL
-    · exact (hi L sorted posDigits (sEq ▸ (by omega : 54≤ds.sum))
-        (sEq ▸ d9 (by omega)) hvC order zeros.1 zeros.2) sameL
+  · have lower : 54 ≤ L.sum := by omega
+    have nine : 9 ∣ L.sum := sEq ▸ d9 (by omega)
+    by_cases h : L.sum < 269
+    · exact (lo L sorted posDigits lower h nine hvC order zeros.1) sameL
+    · have large : 269 ≤ L.sum := by omega
+      exact (hi L sorted posDigits large nine hvC order zeros.1 (zeros.2 large)) sameL
 end Proof
 end OMA.R_oeis_a384955_R1_H1_R1
 
