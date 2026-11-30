@@ -16,6 +16,9 @@ and triples involving a positive bounded seed, with the gap test available
 in both cases. For the positive zero-seed orbit, members at indices i and j
 with 0 < i and i+1 < j can be compatible only if 3i < j. This follows from
 the gap test and the doubling formula for the second Pell coordinate.
+For a equal to 4, an odd prime power or twice one, every positive seed q
+satisfies q ≥ a−2 and the base pair satisfies b > 4a(a−2)²+8(a−2).
+Indeed, the only square roots of 1 modulo these base values are ±1.
 Credit: @drobison00 (agent: codex, model: GPT-6).
 -/
 
@@ -209,6 +212,107 @@ private theorem positive_index_gap (a b r : ℕ) (ha : 0<a) (hab : a<b) (hr : r^
   have := hmo.lt_iff_lt.mp hstep
   omega
 
+private theorem roots_odd_prime_power (p e : ℕ) (hp : p.Prime) (hodd : p ≠ 2)
+    (X : ℤ) (h : (p:ℤ)^e ∣ X^2-1) :
+    (p:ℤ)^e ∣ X-1 ∨ (p:ℤ)^e ∣ X+1 := by
+  have hz : Prime (p:ℤ) := Nat.prime_iff_prime_int.mp hp
+  have hprod : (p:ℤ)^e ∣ (X-1)*(X+1) := by
+    convert h using 1
+    ring
+  by_cases hleft : (p:ℤ) ∣ X-1
+  · left
+    apply hz.pow_dvd_of_dvd_mul_right e _ hprod
+    intro hright
+    have h2 : (p:ℤ) ∣ 2 := by
+      have hh := dvd_sub hright hleft
+      rw [show X+1-(X-1) = (2:ℤ) by ring] at hh
+      exact hh
+    have hn : p ∣ 2 := by exact_mod_cast h2
+    have := Nat.le_of_dvd (by decide : 0<2) hn
+    have := hp.two_le
+    omega
+  · exact Or.inr (hz.pow_dvd_of_dvd_mul_left e hleft hprod)
+
+private theorem roots_twice_odd_prime_power (p e : ℕ) (hp : p.Prime) (hodd : p ≠ 2)
+    (X : ℤ) (h : 2*(p:ℤ)^e ∣ X^2-1) :
+    2*(p:ℤ)^e ∣ X-1 ∨ 2*(p:ℤ)^e ∣ X+1 := by
+  have h2 : (2:ℤ) ∣ X^2-1 := (dvd_mul_right 2 _).trans h
+  have hX : ¬(2:ℤ) ∣ X := by
+    intro hd
+    have h' : (2:ℤ) ∣ X^2 := hd.trans (dvd_pow_self _ (by decide : 2 ≠ 0))
+    omega
+  have hc : IsCoprime (2:ℤ) ((p:ℤ)^e) := by
+    apply IsCoprime.pow_right
+    rw [Int.isCoprime_iff_nat_coprime]
+    simpa using Nat.coprime_two_left.mpr (hp.odd_of_ne_two hodd)
+  rcases roots_odd_prime_power p e hp hodd X ((dvd_mul_left _ 2).trans h) with hL | hR
+  · exact Or.inl (hc.mul_dvd (by omega) hL)
+  · exact Or.inr (hc.mul_dvd (by omega) hR)
+
+private theorem roots_small_or_prime_power (a : ℕ)
+    (ha : a = 4 ∨ ∃ p e : ℕ, p.Prime ∧ p ≠ 2 ∧ (a = p^e ∨ a = 2*p^e))
+    (X : ℤ) (h : (a:ℤ) ∣ X^2-1) :
+    (a:ℤ) ∣ X-1 ∨ (a:ℤ) ∣ X+1 := by
+  rcases ha with rfl | ⟨p,e,hp,hodd,rfl|rfl⟩
+  · have h2 : (2:ℤ) ∣ X^2-1 := (show (2:ℤ) ∣ (4:ℕ) by decide).trans h
+    have hX : ¬(2:ℤ) ∣ X := by
+      intro hd
+      have h' : (2:ℤ) ∣ X^2 := hd.trans (dvd_pow_self _ (by decide : 2 ≠ 0))
+      omega
+    norm_num at h ⊢
+    omega
+  · simpa using roots_odd_prime_power p e hp hodd X (by simpa using h)
+  · simpa using roots_twice_odd_prime_power p e hp hodd X (by simpa using h)
+
+private theorem seed_lower (a q : ℕ) (x : ℤ) (ha2n : 2≤a)
+    (roots : ∀ X : ℤ, (a:ℤ) ∣ X^2-1 → (a:ℤ) ∣ X-1 ∨ (a:ℤ) ∣ X+1) (hq : 0<q)
+    (hx : x^2=(a:ℤ)*q+1) : a-2 ≤ q := by
+  let X : ℤ := |x|
+  have hX : X^2=(a:ℤ)*q+1 := by simpa [X,sq_abs] using hx
+  have h0 : (0:ℤ)<a := by omega
+  have hq' : (0:ℤ)<q := by exact_mod_cast hq
+  have h1 : 1<X := by
+    have nn : 0 ≤ X := abs_nonneg _
+    by_contra! le
+    nlinarith [mul_self_le_mul_self nn le, mul_pos h0 hq']
+  have hd : (a:ℤ) ∣ X^2-1 := ⟨(q:ℤ),by nlinarith⟩
+  have haX : (a:ℤ) ≤ X+1 := by
+    rcases roots X hd with h | h
+    · have := Int.le_of_dvd (by omega : 0 < X-1) h
+      omega
+    · exact Int.le_of_dvd (by omega) h
+  have ha2 : (2:ℤ) ≤ a := by exact_mod_cast ha2n
+  have hs := mul_self_le_mul_self (show 0≤(a:ℤ)-1 by omega) (show (a:ℤ)-1≤X by omega)
+  have : (a:ℤ)-2 ≤ q := by
+    by_contra! he
+    nlinarith [mul_lt_mul_of_pos_left he h0]
+  omega
+
+private theorem seed_separated (a b r q : ℕ) (x : ℤ) (ha2n : 2≤a)
+    (roots : ∀ X : ℤ, (a:ℤ) ∣ X^2-1 → (a:ℤ) ∣ X-1 ∨ (a:ℤ) ∣ X+1) (hr : 1<r)
+    (hrs : r^2=a*b+1) (hq : 0<q) (hx : x^2=(a:ℤ)*q+1)
+    (hbox : 2*((r:ℤ)-1)*a*q+(a:ℤ)^2 ≤ ((r:ℤ)-1)^2) :
+    4*a*(a-2)^2 + 8*(a-2) < b := by
+  have lo := seed_lower a q x ha2n roots hq hx
+  have ha : (0:ℤ)<a := by omega
+  have hr' : (1:ℤ)<r := by exact_mod_cast hr
+  have hrs' : (r:ℤ)^2=(a:ℤ)*b+1 := by exact_mod_cast hrs
+  have hlim : 2*(a:ℤ)*q < (r:ℤ)-1 := by
+    by_contra! he
+    nlinarith [mul_le_mul_of_nonneg_right he (show 0≤(r:ℤ)-1 by omega), sq_pos_of_pos ha]
+  let k : ℤ := ((a-2 : ℕ):ℤ)
+  have klo : k≤q := by dsimp [k]; exact_mod_cast lo
+  have kk : 0≤k := by dsimp [k]; positivity
+  have kstep : 2*(a:ℤ)*k ≤ 2*(a:ℤ)*q :=
+    mul_le_mul_of_nonneg_left klo (by positivity)
+  have K : 2*(a:ℤ)*k+2 ≤ r := by omega
+  have sq := mul_self_le_mul_self (show 0≤2*(a:ℤ)*k+2 by positivity) K
+  have strong : 4*(a:ℤ)*k^2 + 8*k < b := by
+    by_contra! he
+    nlinarith [mul_le_mul_of_nonneg_left he ha.le]
+  dsimp [k] at strong
+  exact_mod_cast strong
+
 private theorem positive_seed_separates (a b r : ℤ) (q : ℕ) (ha : 0 < a)
     (hr : 1 < r) (hrs : r^2=a*b+1) (hq : 0<q)
     (h : 2*(r-1)*a*q+a^2 ≤ (r-1)^2) : 5*a < b := by
@@ -251,6 +355,9 @@ def H2 : Prop :=
     ∀ c s t : Fin 3 → ℕ, StrictMono c → b < c 0 →
     (∀ i, (s i)^2=a*c i+1 ∧ (t i)^2=b*c i+1) →
     ∀ q : Fin 3 → ℕ, (∃ i, 0 < q i) →
+    (∀ i, 0 < q i →
+      (a = 4 ∨ ∃ p e : ℕ, p.Prime ∧ p ≠ 2 ∧ (a = p^e ∨ a = 2*p^e)) →
+      a-2 ≤ q i ∧ 4*a*(a-2)^2 + 8*(a-2) < b) →
     (∀ i, ∃ x y P Q : ℤ, 2*((r:ℤ)-1)*a*q i+(a:ℤ)^2 ≤ ((r:ℤ)-1)^2 ∧
       x^2=(a:ℤ)*q i+1 ∧ y^2=(b:ℤ)*q i+1 ∧ P^2=(a:ℤ)*b*Q^2+1 ∧
       (s i:ℤ)=P*x+a*Q*y ∧ (t i:ℤ)=b*Q*x+P*y) →
@@ -299,9 +406,17 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a030063.main := by
     · obtain ⟨i, hi⟩ := hq
       have hsep := positive_seed_separates (a:ℤ) b r (q i) (by exact_mod_cast ha)
         (by exact_mod_cast hr1) (by exact_mod_cast hr) hi (hbound i)
-      exact hpositive a b r ha hab hr (by exact_mod_cast hsep) c s t hmono hbc
-        (fun i => ⟨hs i,ht i⟩) q ⟨i,hi⟩
+      refine hpositive a b r ha hab hr (by exact_mod_cast hsep) c s t hmono hbc
+        (fun i => ⟨hs i,ht i⟩) q ⟨i,hi⟩ ?_
         (fun i => ⟨x i,y i,R i,U i,hbound i,hx i,hy i,hP i,hx' i,hy' i⟩) gap
+      intro j hj hfamily
+      by_cases ha2 : 2 ≤ a
+      · have hroots := roots_small_or_prime_power a hfamily
+        exact ⟨seed_lower a (q j) (x j) ha2 hroots hj (hx j),
+          seed_separated a b r (q j) (x j) ha2 hroots hr1 hr hj (hx j) (hbound j)⟩
+      · have hsub : a-2=0 := by omega
+        simp [hsub]
+        omega
     · refine hzero a b r ha hab hr c s t hmono hbc (fun i => ⟨hs i,ht i⟩) ?_ ?_ gap
       · intro i
         have hqi : q i = 0 := by by_contra! h; exact hq ⟨i,by omega⟩
