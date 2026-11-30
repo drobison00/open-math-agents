@@ -13,7 +13,9 @@ h² = cC + Q². Thus Q > 1 forces Q² ≥ 2h by the gap between squares.
 
 The remaining tasks exclude triples of extensions on the zero-seed orbits
 and triples involving a positive bounded seed, with the gap test available
-in both cases. This route does not require a regularity hypothesis.
+in both cases. For the positive zero-seed orbit, members at indices i and j
+with 0 < i and i+1 < j can be compatible only if 3i < j. This follows from
+the gap test and the doubling formula for the second Pell coordinate.
 Credit: @drobison00 (agent: codex, model: GPT-6).
 -/
 
@@ -120,6 +122,93 @@ private theorem pell_gap (a b c C r u s t S : ℕ) (ha : 0<a)
   rw [hd] at hid ⊢
   nlinarith [Nat.zero_le (k*d),Nat.zero_le (d*d)]
 
+/-- On the positive zero-seed orbit, the unit gap excludes every pair of
+indices i+1 < j ≤ 3i. This is a test on the indices alone. -/
+private theorem positive_index_gap (a b r : ℕ) (ha : 0<a) (hab : a<b) (hr : r^2=a*b+1) :
+    let unit (i : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[i] (1,0)
+    let member (i : ℕ) := (a+b)*(unit i).2^2+2*(unit i).1*(unit i).2
+    ∀ i j : ℕ, (0 < i) → (i + 1 < j) → IsSquare (member i*member j+1) → 3 * i < j := by
+  intro unit member
+  have base : unit 0=(1,0) := rfl
+  have step (i : ℕ) : unit (i+1) = (r*(unit i).1+a*b*(unit i).2,(unit i).1+r*(unit i).2) :=
+    Function.iterate_succ_apply' _ _ _
+  let P := fun i => (unit i).1
+  let Q := fun i => (unit i).2
+  have norm (i) : P i^2=a*b*Q i^2+1 := by
+    induction i with
+    | zero => simp [P,Q,base]
+    | succ i ih =>
+      change (unit (i+1)).1^2=a*b*(unit (i+1)).2^2+1
+      rw [step]
+      change (r*P i+a*b*Q i)^2=a*b*(P i+r*Q i)^2+1
+      zify at hr ih ⊢
+      linear_combination ((P i:ℤ)^2-a*b*(Q i:ℤ)^2)*hr + ih
+  have coord_add (i j : ℕ) : unit (i+j) =
+      (P i*P j+a*b*Q i*Q j,P i*Q j+Q i*P j) := by
+    induction j with
+    | zero => simp [P,Q,base]
+    | succ j ih =>
+      rw [Nat.add_succ,step,ih]
+      dsimp [P,Q]
+      rw [step]
+      apply Prod.ext <;> simp <;> ring
+  have pc (k) : 0<P k := by
+    by_contra! h
+    have hz : P k=0 := by omega
+    have := norm k
+    simp [hz] at this
+  have hrpos : 1≤r := by nlinarith [Nat.zero_le (a*b)]
+  have hmo : StrictMono Q := by
+    apply strictMono_nat_of_lt_succ
+    intro k
+    change Q k < (unit (k+1)).2
+    rw [step]
+    change Q k < P k + r*Q k
+    nlinarith [pc k, Nat.mul_le_mul_right (Q k) hrpos]
+  intro i j hi hij hp
+  let s := fun k => P k+a*Q k
+  let t := fun k => P k+b*Q k
+  have s_sq (k) : s k^2 = a*member k+1 := by
+    change (P k+a*Q k)^2 = a*((a+b)*Q k^2+2*P k*Q k)+1
+    nlinarith [norm k]
+  have t_sq (k) : t k^2 = b*member k+1 := by
+    change (P k+b*Q k)^2 = b*((a+b)*Q k^2+2*P k*Q k)+1
+    nlinarith [norm k]
+  let d := j-i
+  have hd : i+d=j := by dsimp [d]; omega
+  have hQ0 : Q 0=0 := rfl
+  have hQ1 : Q 1=1 := by dsimp [Q]; rw [step 0,base]; simp
+  have h1 : 1<Q d := hQ1 ▸ hmo (show 1<d by dsimp [d]; omega)
+  have hS : s j = P d*s i + a*Q d*t i := by
+    rw [←hd]
+    change (unit (i+d)).1 + a*(unit (i+d)).2 = _
+    rw [coord_add]
+    dsimp only [s,t]
+    ring
+  have hgap := (pell_gap a b (member i) (member j) (P d) (Q d) (s i) (t i) (s j)
+    ha (norm d) (s_sq i) (t_sq i) hS (s_sq j) hp h1).2
+  have hq : 0<Q i := hQ0 ▸ hmo hi
+  have hc : 0 < member i := by
+    change 0 < (a+b)*Q i^2+2*P i*Q i
+    positivity
+  have hsmall : 2*s i*t i < Q d := by
+    by_contra! hle
+    have hm := Nat.mul_le_mul_left (Q d) hle
+    have he := Nat.mul_pos (pc d) hc
+    nlinarith
+  have hProd : P i*Q i ≤ s i*t i := by
+    apply Nat.mul_le_mul (show P i ≤ s i by dsimp [s]; omega)
+    dsimp [t]
+    nlinarith [Nat.mul_le_mul_right (Q i) (show 1≤b by omega)]
+  have hdbl : Q (i+i) = 2*P i*Q i := by
+    change (unit (i+i)).2 = _
+    rw [coord_add]
+    simp
+    ring
+  have hstep : Q (i+i) < Q d := by rw [hdbl]; nlinarith
+  have := hmo.lt_iff_lt.mp hstep
+  omega
+
 private theorem positive_seed_separates (a b r : ℤ) (q : ℕ) (ha : 0 < a)
     (hr : 1 < r) (hrs : r^2=a*b+1) (hq : 0<q)
     (h : 2*(r-1)*a*q+a^2 ≤ (r-1)^2) : 5*a < b := by
@@ -147,6 +236,10 @@ def H1 : Prop :=
     (∀ i, (s i)^2=a*c i+1 ∧ (t i)^2=b*c i+1) →
     (∀ i, ∃ P Q : ℤ, P^2=(a:ℤ)*b*Q^2+1 ∧ (s i:ℤ)=P+a*Q ∧
       (t i:ℤ)^2=(b*Q+P)^2) →
+    (let unit (k : ℕ) := (fun z : ℕ × ℕ => (r*z.1+a*b*z.2,z.1+r*z.2))^[k] (1,0)
+     let member (k : ℕ) := (a+b)*(unit k).2^2+2*(unit k).1*(unit k).2
+     ∀ u v : Fin 3, u<v → ∀ i j : ℕ, (0 < i) → (i + 1 < j) →
+       c u=member i → c v=member j → 3 * i < j) →
     (∀ i j : Fin 3, i < j → ∀ P Q : ℕ, P^2 = a*b*Q^2+1 → 1<Q →
       s j = P*s i+a*Q*t i → 2*(P*c i+Q*s i*t i) ≤ Q^2) →
     ∃ i j : Fin 3, i < j ∧ ¬ IsSquare (c i*c j+1)
@@ -209,11 +302,16 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a030063.main := by
       exact hpositive a b r ha hab hr (by exact_mod_cast hsep) c s t hmono hbc
         (fun i => ⟨hs i,ht i⟩) q ⟨i,hi⟩
         (fun i => ⟨x i,y i,R i,U i,hbound i,hx i,hy i,hP i,hx' i,hy' i⟩) gap
-    · apply hzero a b r ha hab hr c s t hmono hbc (fun i => ⟨hs i,ht i⟩) _ gap
-      intro i
-      have hqi : q i = 0 := by by_contra! h; exact hq ⟨i,by omega⟩
-      exact zero_seed _ _ _ _ _ _ _ _ (by simpa [hqi] using hx i)
-        (by simpa [hqi] using hy i) (hP i) (hx' i) (hy' i)
+    · refine hzero a b r ha hab hr c s t hmono hbc (fun i => ⟨hs i,ht i⟩) ?_ ?_ gap
+      · intro i
+        have hqi : q i = 0 := by by_contra! h; exact hq ⟨i,by omega⟩
+        exact zero_seed _ _ _ _ _ _ _ _ (by simpa [hqi] using hx i)
+          (by simpa [hqi] using hy i) (hP i) (hx' i) (hy' i)
+      · intro unit member u v huv i j hi hij hu hv
+        apply positive_index_gap a b r ha hab hr i j hi hij
+        change IsSquare (member i*member j+1)
+        rw [←hu,←hv]
+        exact close u v huv
   obtain ⟨i,j,hij,hbad⟩ := fail
   exact hbad (close i j hij)
 
